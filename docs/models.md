@@ -14,8 +14,7 @@ Model downloads require the upstream repository's access and license terms.
 The 27B launcher loads an immutable snapshot under `../models/hf/hub`. Download
 that revision using the same OS user's Hugging Face credentials before startup;
 its repository and revision are in `scripts/serve-qwen-27b.sh`. Other vLLM workers can
-populate their caches on first use. Muse Glimmer uses a dedicated pinned Docker
-image and needs Docker access from the llama-swap process.
+populate their caches on first use.
 
 `PRIMARY_GPU` selects the main device (default `0`). `SECONDARY_GPU` selects the
 audio/reranker device and must be set explicitly. Model memory budgets and
@@ -28,7 +27,6 @@ them together when adapting the profile to a different GPU capacity.
 | --- | --- | --- |
 | `qwen3.6-35B-A3B-FP8` | `cuda0_main` | Persistent; startup default |
 | `qwen3.8-27B-FP8` | `cuda0_main` | Swaps with other main chat models |
-| `muse-glimmer-30B-FP8` | `cuda0_main` | Swaps with other main chat models |
 | `qwen-coder-7B` | `cuda0_coder` | Persistent autocomplete |
 | `qwen-image-2.1` | `cuda0_image` | Persistent; preloaded with no idle timeout |
 | `bge-reranker-v2-m3` | `cuda1_reranker` | Persistent reranker |
@@ -74,9 +72,8 @@ The reranker uses vLLM's pooling runner, exposed through
 `POST /upstream/bge-reranker-v2-m3/v1/score`.
 
 The coder uses vLLM's V1 runner for WSL compatibility. The 35B worker disables the
-incompatible DeepGEMM MoE path for its FP8 checkpoint. Muse Glimmer disables image
-and video inputs because its configured runtime cannot complete multimodal
-startup profiling. Keep these compatibility settings with the matching runtime.
+incompatible DeepGEMM MoE path for its FP8 checkpoint. Keep these compatibility
+settings with the matching runtime.
 
 ## Startup and routing
 

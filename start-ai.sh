@@ -43,8 +43,7 @@ running_main_model="$(
     curl -sf http://localhost:8080/running \
         | jq -r '.running[]
             | select(.model == "qwen3.6-35B-A3B-FP8"
-                  or .model == "qwen3.8-27B-FP8"
-                  or .model == "muse-glimmer-30B-FP8")
+                  or .model == "qwen3.8-27B-FP8")
             | .model' \
         | head -n 1
 )"

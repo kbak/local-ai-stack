@@ -13,15 +13,6 @@ models:
     checkEndpoint: /v1/models
     ttl: 0
 
-  # Muse Glimmer uses its dedicated pre-release vLLM container so the working
-  # local vLLM environment used by Qwen remains unchanged.
-  muse-glimmer-30B-FP8:
-    cmd: bash ./scripts/serve-muse-glimmer.sh ${PORT}
-    cmdStop: docker stop --timeout 30 llama-swap-muse-glimmer-${PORT}
-    proxy: http://127.0.0.2:${PORT}
-    checkEndpoint: /v1/models
-    ttl: 0
-
   qwen3.6-35B-A3B-FP8:
     cmd: bash ./scripts/serve-qwen-35b-a3b.sh ${PORT}
     proxy: http://127.0.0.2:${PORT}
@@ -54,7 +45,7 @@ models:
 
 # Groups, all exclusive: false so they coexist on shared GPUs:
 #   cuda0 (primary GPU):
-#     - cuda0_main:     35B-A3B, 27B, or Muse Glimmer; one is always loaded.
+#     - cuda0_main:     35B-A3B or 27B; one is always loaded.
 #     - cuda0_coder:    coder-7B, persistent, primary-GPU autocomplete.
 #     - cuda0_image:    Qwen-Image 2.1, persistent image generation and editing.
 #   cuda1 (secondary GPU):
@@ -67,7 +58,6 @@ groups:
     members:
       - "qwen3.6-35B-A3B-FP8"
       - "qwen3.8-27B-FP8"
-      - "muse-glimmer-30B-FP8"
 
   "cuda0_coder":
     swap: false
