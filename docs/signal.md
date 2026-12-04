@@ -70,6 +70,18 @@ resolve references to older content and compare explicitly selected images.
 Unquoted messages distinguish retained images from new attachments. Retained
 image references remain available for seven days, subject to the image-count limit.
 
+Video attachments accept one MP4, MOV, or WebM clip per message, up to 50 MiB,
+two minutes, and 4K resolution. Send a caption to ask a question, or send just
+the clip for a description. Images and a video can be attached together. The
+bot sends video bytes through vLLM's `video_url` chat extension using the
+currently loaded chat model; it does not switch models or preflight their
+capabilities. Unsupported models and failed requests produce an explicit error.
+Video understanding uses sampled visual frames; the audio track is not
+transcribed. Normal conversation history keeps the clip available for follow-up
+questions until history is trimmed or reset. To reference a video by replying to
+its Signal message, attach the clip again; quote thumbnails are not treated as
+video input. Rebuild and redeploy the signal-bot image to enable this support.
+
 If model inference is unavailable, the bot chooses a response from the configured
 offline-reply file. Supply a private file through `SIGNAL_OFFLINE_REPLIES_FILE`
 to customize the wording; use one reply per line.

@@ -19,7 +19,7 @@ COPY shared/ /shared/
 RUN pip install --no-cache-dir --no-deps /shared/
 
 RUN cp -r /uoltz/app/. .
-COPY services/signal-bot/patches/image_tools.py services/signal-bot/patches/operation_context.py /app/
+COPY services/signal-bot/patches/video_tools.py services/signal-bot/patches/image_tools.py services/signal-bot/patches/operation_context.py /app/
 COPY services/signal-bot/patches/ /tmp/bot-patches/
 RUN python /tmp/bot-patches/apply_patches.py
 

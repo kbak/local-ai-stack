@@ -213,6 +213,9 @@ def identify_direct(func, source, images, signal, recipient):
     _prune(directory)
     selection = getattr(images, "selection", None)
     selected = [] if selection and (selection.is_reply or selection.attachments) else None
+    if any("video" in block for block in images or []) and not any("image" in block for block in images or []):
+        raise ValueError("Please attach an image for image identification.")
+    images = [block for block in images or [] if "image" in block]
     if images:
         source = _save(directory, images[0]["image"]["source"]["bytes"])
         selected = [source]
@@ -230,6 +233,8 @@ async def invoke_with_images(agent, text, images, signal, recipient, selection=N
     selection = selection or getattr(images, "selection", None)
     references = []
     for block in images or []:
+        if "image" not in block:
+            continue
         try:
             references.append(_save(directory, block["image"]["source"]["bytes"]))
         except (KeyError, ValueError, OSError, Image.DecompressionBombError):
@@ -248,9 +253,11 @@ async def invoke_with_images(agent, text, images, signal, recipient, selection=N
     if has_selection and selection.references is None:
         selection.references = []
     selected = selection.references if has_selection else None
+    if not references and any("video" in block for block in images or []):
+        selected = []  # Video bytes are not an editable image reference.
     if has_selection and not selected:
         text += "\n[No image was resolved from the quoted/current message. Do not silently substitute another image. Conversation history remains available; use an explicit earlier reference only if the user intends it, or ask which image they mean.]"
-    elif not references and not has_selection:
+    elif not references and not has_selection and not any("video" in block for block in images or []):
         try:
             image_id, _ = _reference(directory, "latest")
             text += f"\n[No new image is attached. Most recent retained image reference: {image_id}. Use conversation history to resolve earlier references; do not assume this image is the subject of the current request.]"

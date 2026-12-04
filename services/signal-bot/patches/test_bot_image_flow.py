@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 import httpx
 import image_tools as it
+from video_tools import fetch_message_videos, VideoError
 
 
 class BotFlowTests(unittest.TestCase):
@@ -41,6 +42,7 @@ class BotFlowTests(unittest.TestCase):
             'MAX_IMAGE_BYTES': 20 * 1024 * 1024, '_IMAGE_FORMAT': {'image/jpeg': 'jpeg'},
             'remember_image_message': it.remember_image_message, 'select_message_images': it.select_message_images,
             'fetch_message_images': it.fetch_message_images, 'reply_context': it.reply_context,
+            'fetch_message_videos': fetch_message_videos, 'VideoError': VideoError,
             'handle_slash_command': Mock(return_value=False),
         }
         exec(compile(self.functions, '<patched-bot>', 'exec'), namespace)
@@ -67,6 +69,41 @@ class BotFlowTests(unittest.TestCase):
         self.assertTrue(item[4].selection.is_reply)
         self.assertIn('[replying to: original caption]', item[3])
         self.assertIn('what is this?', item[3])
+
+    def test_video_upload_queues_with_default_prompt_and_mixed_images(self):
+        for caption in ('', 'What changed?'):
+            transport = Mock()
+            transport.is_healthy.return_value = True
+            transport.receive.side_effect = [[{'envelope': {'source': 'sender-a', 'timestamp': 1,
+                'dataMessage': {'message': caption, 'attachments': [
+                    {'id': 'clip', 'contentType': 'video/mp4'},
+                    *([{'id': 'photo', 'contentType': 'image/jpeg'}] if caption else [])]}}}], KeyboardInterrupt]
+            namespace = self.namespace(transport)
+            namespace['handle_direct_skill'] = Mock(return_value=False)
+            video = {'video': {'format': 'mp4', 'source': {'bytes': b'clip'}}}
+            namespace['fetch_message_videos'] = Mock(return_value=[video])
+            namespace['_fetch_image_b64'] = Mock(return_value={'image': {'source': {'bytes': b'photo'}}})
+            with tempfile.TemporaryDirectory() as folder, patch.object(it, 'ROOT', Path(folder)):
+                namespace['main']()
+            item = namespace['_work_queue'].get_nowait()
+            self.assertIn(caption or 'What happens in this video?', item[3])
+            self.assertIn('audio has not been transcribed', item[3])
+            self.assertEqual(item[4][-1], video)
+            self.assertEqual(len(item[4]), 2 if caption else 1)
+            if caption:
+                self.assertIn('image', item[4][0])
+
+    def test_failed_video_is_not_silently_queued_as_text(self):
+        transport = Mock()
+        transport.is_healthy.return_value = True
+        transport.receive.side_effect = [[{'envelope': {'source': 'sender-a', 'timestamp': 1,
+            'dataMessage': {'message': 'Describe', 'attachments': [{'id': 'clip', 'contentType': 'video/mp4'}]}}}], KeyboardInterrupt]
+        namespace = self.namespace(transport)
+        namespace['fetch_message_videos'] = Mock(side_effect=VideoError('Please send a shorter video.'))
+        with tempfile.TemporaryDirectory() as folder, patch.object(it, 'ROOT', Path(folder)):
+            namespace['main']()
+        self.assertTrue(namespace['_work_queue'].empty())
+        transport.send.assert_called_with('sender-a', 'Please send a shorter video.')
 
     def test_fetch_accepts_twenty_mib_and_rejects_larger_image(self):
         namespace = self.namespace(Mock())

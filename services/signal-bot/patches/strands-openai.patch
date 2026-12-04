@@ -1,6 +1,20 @@
 --- a/strands/models/openai.py
 +++ b/strands/models/openai.py
-@@ -532,6 +532,9 @@
+@@ -198,6 +198,13 @@
+                 "type": "image_url",
+             }
+ 
++        if "video" in content:
++            # vLLM extends the OpenAI chat schema with video_url content blocks.
++            video = content["video"]
++            mime_type = {"mp4": "video/mp4", "mov": "video/quicktime", "webm": "video/webm"}[video["format"]]
++            data = base64.b64encode(video["source"]["bytes"]).decode("utf-8")
++            return {"type": "video_url", "video_url": {"url": f"data:{mime_type};base64,{data}"}}
++
+         if "text" in content:
+             return {"text": content["text"], "type": "text"}
+ 
+@@ -534,6 +541,9 @@
              **(self._format_request_tool_choice(tool_choice)),
              **params,
          }
