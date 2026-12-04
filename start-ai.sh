@@ -22,14 +22,6 @@ echo "Starting llama-swap..."
 nohup setsid llama-swap -listen '[::1]:8080' --config config/llama-swap.yaml </dev/null >/tmp/llama-swap.log 2>&1 &
 disown
 
-echo "Pre-loading qwen-coder-7B (cuda0_coder, persistent)..."
-until curl -sf http://localhost:8080/v1/completions \
-    -H "Content-Type: application/json" \
-    -d '{"model":"qwen-coder-7B","prompt":"<|fim_prefix|>def add(a, b):\n    return <|fim_suffix|>\n<|fim_middle|>","max_tokens":1,"temperature":0}' \
-    >/dev/null 2>&1; do
-    sleep 2
-done
-
 echo "Pre-loading bge-reranker-v2-m3 (cuda1_reranker, persistent)..."
 until curl -sf http://localhost:8080/v1/rerank \
     -H "Content-Type: application/json" \

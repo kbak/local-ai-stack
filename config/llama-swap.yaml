@@ -21,14 +21,6 @@ models:
     checkEndpoint: /v1/models
     ttl: 0
 
-  # Persistent Qwen2.5-Coder-7B base FIM autocomplete, alongside chat.
-  qwen-coder-7B:
-    cmd: bash ./scripts/serve-qwen-coder-7b.sh ${PORT}
-    cmdStop: docker stop --time 30 local-ai-vllm-${PORT}
-    proxy: http://127.0.0.2:${PORT}
-    checkEndpoint: /v1/models
-    ttl: 0
-
   # Qwen Research License: evaluation/research only. Uses a dedicated CUDA
   # runtime and stays loaded without an idle timeout. See docs/qwen-image-2.1.md.
   qwen-image-2.1:
@@ -50,7 +42,6 @@ models:
 # Groups, all exclusive: false so they coexist on shared GPUs:
 #   cuda0 (primary GPU):
 #     - cuda0_main:     35B-A3B or 27B; one is always loaded.
-#     - cuda0_coder:    coder-7B, persistent, primary-GPU autocomplete.
 #     - cuda0_image:    Qwen-Image 2.1, persistent image generation and editing.
 #   cuda1 (secondary GPU):
 #     - cuda1_reranker: bge-reranker-v2-m3, persistent, tiny footprint.
@@ -62,13 +53,6 @@ groups:
     members:
       - "qwen4-35B-A3B-FP8"
       - "qwen3.8-27B-FP8"
-
-  "cuda0_coder":
-    swap: false
-    exclusive: false
-    persistent: true
-    members:
-      - "qwen-coder-7B"
 
   # Keep image generation resident alongside the chat and autocomplete models.
   "cuda0_image":

@@ -28,11 +28,9 @@ hf download Qwen/Qwen4-35B-A3B-FP8 \
 The pinned image targets Linux amd64. All vLLM workers mount the model cache
 read-only and run offline, with compilation/tokenizer caches in
 `../models/vllm-runtime-cache`. Install the Hugging Face CLI (`hf`) and download
-the coder and reranker snapshots before startup too:
+the reranker snapshot before startup too:
 
 ```bash
-hf download Qwen/Qwen2.5-Coder-7B \
-  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 --cache-dir ../models/hf/hub
 hf download BAAI/bge-reranker-v2-m3 \
   --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e --cache-dir ../models/hf/hub
 ```
@@ -53,7 +51,6 @@ them together when adapting the profile to a different GPU capacity.
 | --- | --- | --- |
 | `qwen4-35B-A3B-FP8` | `cuda0_main` | Persistent; startup default |
 | `qwen3.8-27B-FP8` | `cuda0_main` | Swaps with other main chat models |
-| `qwen-coder-7B` | `cuda0_coder` | Persistent autocomplete |
 | `qwen-image-2.1` | `cuda0_image` | Persistent; preloaded with no idle timeout |
 | `bge-reranker-v2-m3` | `cuda1_reranker` | Persistent reranker |
 
@@ -62,9 +59,13 @@ when memory permits. Group names are stable identifiers; device selection comes
 from launcher settings. On a single GPU, reduce the model set or budgets before
 assigning both primary and secondary workloads to it.
 
-The chat workers enable automatic tool choice and reasoning parsers. The coder
-loads the pinned `Qwen/Qwen2.5-Coder-7B` base checkpoint; its served model ID
-remains `qwen-coder-7B`. Autocomplete clients and startup warmup use
+The chat workers enable automatic tool choice and reasoning parsers. The supplied
+profile disables the coder to leave headroom for Qwen4 and the image worker's
+24 GiB allocation budget. Its optional launcher remains available and works with
+the shared runtime; enabling it requires restoring its router entry/group and
+rebalancing memory budgets. Download its `Qwen/Qwen2.5-Coder-7B` snapshot at
+revision `0396a76181e127dfc13e5c5ec48a8cee09938b02` first. Its served model ID is
+`qwen-coder-7B`. Autocomplete clients use
 `POST /v1/completions` with a raw FIM prompt:
 
 ```text
@@ -110,7 +111,8 @@ WSL's miscounting of other resident workers as model overhead. Budget roughly
 The NVFP4 KV cache and FP8 attention indexer follow the
 [official vLLM recipe](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B).
 Use a GPU/runtime combination supporting these formats and leave room for
-the persistent coder and image workers. The old Qwen3.6 chat template and
+the persistent image worker, including its generation-time allocations.
+The old Qwen3.6 chat template and
 sampling overrides do not apply to Qwen4.
 
 Qwen4 replaces Qwen3.6 in `cuda0_main`; loading it unloads Qwen3.8 and vice

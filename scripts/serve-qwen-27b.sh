@@ -14,7 +14,7 @@ PORT="${1:?port arg required}"
 # process start. The public served-model name intentionally remains unchanged
 # so front ends and API clients do not need reconfiguration. The model natively
 # supports 262K, but this single-user profile caps it at 128K to preserve VRAM
-# headroom for the persistent coder model. Use the checkpoint's bundled chat
+# headroom for the persistent image worker. Use the checkpoint's bundled chat
 # template so reasoning_effort and preserve_thinking remain available.
 MODEL_REVISION="0f3cdb83820a8190ffedaef5b29cf4a635e49b4d"
 MODEL_SNAPSHOT="$WORKSPACE/models/hf/hub/models--orcarouter--Qwen3.8-27B-Uncensored-FP8/snapshots/$MODEL_REVISION"
