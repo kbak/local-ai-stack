@@ -78,9 +78,12 @@ currently loaded chat model; it does not switch models or preflight their
 capabilities. Unsupported models and failed requests produce an explicit error.
 Video understanding uses sampled visual frames; the audio track is not
 transcribed. Normal conversation history keeps the clip available for follow-up
-questions until history is trimmed or reset. To reference a video by replying to
-its Signal message, attach the clip again; quote thumbnails are not treated as
-video input. Rebuild and redeploy the signal-bot image to enable this support.
+questions until history is trimmed or reset. Group uploads activate through the configured bot prefix or a mention, just
+like images. You can also reply with the prefix or a mention to an earlier
+group image or video, including uploads that did not activate the bot. Video
+metadata is retained per conversation for seven days (up to 200 messages),
+so replies fetch the exact original clip. If the original is unavailable, the
+bot asks for it again; it does not analyze a video thumbnail as the clip. Rebuild and redeploy the signal-bot image to enable this support.
 
 If model inference is unavailable, the bot chooses a response from the configured
 offline-reply file. Supply a private file through `SIGNAL_OFFLINE_REPLIES_FILE`

@@ -5,6 +5,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
+
+from image_tools import _directory, RETENTION_SECONDS, KEEP_MESSAGES
 
 import httpx
 
@@ -17,15 +20,54 @@ class VideoError(ValueError):
     """A user-facing attachment error; never includes server paths or responses."""
 
 
-def fetch_message_videos(message, api_url):
-    attachments = message.get("attachments") or []
-    videos = [a for a in attachments if str(a.get("contentType", "")).startswith("video/")]
+def _video_attachments(message):
+    return [a for a in message.get("attachments") or []
+            if str(a.get("contentType", "")).startswith("video/")]
+
+
+def _video_index(recipient):
+    try:
+        entries = json.loads((_directory(recipient) / "video-messages.json").read_text())
+        return [entry for entry in entries if time.time() - entry["saved_at"] <= RETENTION_SECONDS]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def remember_video_message(message, recipient):
+    """Index authorized uploads before group activation; download only when requested."""
+    attachments = [{"id": a.get("id"), "contentType": a.get("contentType")} for a in _video_attachments(message)]
+    timestamp = message.get("timestamp")
+    authors = [a for a in message.get("sender_aliases") or [message.get("sender")] if isinstance(a, str) and a]
+    if not attachments or not timestamp or not authors:
+        return
+    directory = _directory(recipient)
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    entries = [e for e in _video_index(recipient)
+               if not (e["timestamp"] == str(timestamp) and set(e["authors"]) & set(authors))]
+    entries.append({"timestamp": str(timestamp), "authors": authors, "attachments": attachments,
+                    "saved_at": time.time()})
+    temp = directory / "video-messages.tmp"
+    temp.write_text(json.dumps(entries[-KEEP_MESSAGES:]))
+    temp.replace(directory / "video-messages.json")
+
+
+def select_message_videos(message, recipient=None):
+    if message.get("attachments"):
+        return _video_attachments(message)
+    quote = message.get("quote") or {}
+    authors = {quote.get(k) for k in ("author", "authorNumber", "authorUuid") if quote.get(k)}
+    if recipient:
+        for entry in reversed(_video_index(recipient)):
+            if entry["timestamp"] == str(quote.get("id")) and authors.intersection(entry["authors"]):
+                return entry["attachments"]
+    if _video_attachments(quote):
+        raise VideoError("The original video is unavailable. Please attach it again so I can analyze the clip.")
+    return []
+
+
+def fetch_message_videos(message, api_url, recipient=None):
+    videos = select_message_videos(message, recipient)
     if not videos:
-        # A still thumbnail cannot answer questions about movement in a quoted clip.
-        quote = message.get("quote") or {}
-        if not attachments and any(str(a.get("contentType", "")).startswith("video/")
-                                   for a in quote.get("attachments") or []):
-            raise VideoError("Please attach the video again so I can analyze the clip, rather than its thumbnail.")
         return []
     if len(videos) != 1:
         raise VideoError("Please send one video at a time.")

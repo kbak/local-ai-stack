@@ -86,6 +86,23 @@ class VideoTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'attach an image'):
                 it.identify_direct(lambda **kw: None, 'latest', blocks, None, 'chat')
 
+    def test_quoted_video_index_is_scoped_persistent_and_expires(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(it, 'ROOT', Path(directory)):
+            original = {**message(), 'timestamp': 100, 'sender_aliases': ['sender-a', 'uuid-a']}
+            vt.remember_video_message(original, 'group-a')
+            quote = {'quote': {'id': 100, 'authorUuid': 'uuid-a'}}
+            self.assertEqual(vt.select_message_videos(quote, 'group-a'), original['attachments'])
+            self.assertEqual(vt.select_message_videos(quote, 'group-b'), [])
+            self.assertEqual(vt.select_message_videos({'quote': {'id': 100, 'authorUuid': 'wrong'}}, 'group-a'), [])
+            self.assertEqual(vt.select_message_videos({**message(attachment_id='new'), **quote}, 'group-a')[0]['id'], 'new')
+            self.assertEqual(vt.select_message_videos({**message('image/jpeg'), **quote}, 'group-a'), [])
+            with patch.object(vt.time, 'time', return_value=vt.time.time() + vt.RETENTION_SECONDS + 1):
+                self.assertEqual(vt.select_message_videos(quote, 'group-a'), [])
+            with patch.object(vt, 'KEEP_MESSAGES', 2):
+                for timestamp in (200, 300):
+                    vt.remember_video_message({**original, 'timestamp': timestamp}, 'group-a')
+                self.assertEqual(vt.select_message_videos(quote, 'group-a'), [])
+
 
 if __name__ == '__main__':
     unittest.main()

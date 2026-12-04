@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 import httpx
 import image_tools as it
-from video_tools import fetch_message_videos, VideoError
+from video_tools import fetch_message_videos, remember_video_message, VideoError
 
 
 class BotFlowTests(unittest.TestCase):
@@ -42,6 +42,7 @@ class BotFlowTests(unittest.TestCase):
             'MAX_IMAGE_BYTES': 20 * 1024 * 1024, '_IMAGE_FORMAT': {'image/jpeg': 'jpeg'},
             'remember_image_message': it.remember_image_message, 'select_message_images': it.select_message_images,
             'fetch_message_images': it.fetch_message_images, 'reply_context': it.reply_context,
+            'remember_video_message': remember_video_message,
             'fetch_message_videos': fetch_message_videos, 'VideoError': VideoError,
             'handle_slash_command': Mock(return_value=False),
         }
@@ -104,6 +105,58 @@ class BotFlowTests(unittest.TestCase):
             namespace['main']()
         self.assertTrue(namespace['_work_queue'].empty())
         transport.send.assert_called_with('sender-a', 'Please send a shorter video.')
+
+    def test_group_uploads_activate_with_prefix_or_mention(self):
+        for kind in ('image/jpeg', 'video/mp4'):
+            for text, mentions in (('bot describe this', []), ('\ufffc describe this', [{'number': '+10000000000'}])):
+                with self.subTest(kind=kind, text=text):
+                    transport = Mock()
+                    transport.is_healthy.return_value = True
+                    transport.receive.side_effect = [[{'envelope': {'source': 'sender-a', 'timestamp': 1,
+                        'dataMessage': {'message': text, 'mentions': mentions, 'groupInfo': {'groupId': 'group-a'},
+                                        'attachments': [{'id': 'upload', 'contentType': kind}]}}}], KeyboardInterrupt]
+                    namespace = self.namespace(transport)
+                    namespace['handle_direct_skill'] = Mock(return_value=False)
+                    namespace['_fetch_image_b64'] = Mock(return_value={'image': {'source': {'bytes': b'photo'}}})
+                    video = {'video': {'format': 'mp4', 'source': {'bytes': b'clip'}}}
+                    namespace['fetch_message_videos'] = Mock(return_value=[video] if kind.startswith('video') else [])
+                    with tempfile.TemporaryDirectory() as folder, patch.object(it, 'ROOT', Path(folder)):
+                        namespace['main']()
+                    item = namespace['_work_queue'].get_nowait()
+                    self.assertEqual(item[2], 'group-a')
+                    self.assertIn('describe this', item[3])
+                    self.assertIn('video' if kind.startswith('video') else 'image', item[4][0])
+                    self.assertTrue(namespace['_work_queue'].empty())
+
+    def test_group_reply_downloads_original_video_only_after_activation(self):
+        import video_tools as vt
+        for activation, mentions in (('bot describe this', []), ('\ufffc describe this', [{'number': '+10000000000'}])):
+            transport = Mock()
+            transport.is_healthy.return_value = True
+            def envelope(text, timestamp, **data):
+                return {'envelope': {'source': 'sender-a', 'sourceUuid': 'uuid-a', 'timestamp': timestamp,
+                    'dataMessage': {'message': text, 'groupInfo': {'groupId': 'group-a'}, **data}}}
+            transport.receive.side_effect = [[
+                envelope('', 100, attachments=[{'id': 'original', 'contentType': 'video/mp4'}]),
+                envelope(activation, 200, mentions=mentions, quote={'id': 100, 'authorUuid': 'uuid-a',
+                    'attachments': [{'contentType': 'video/mp4', 'thumbnail': {'id': 'thumb', 'contentType': 'image/jpeg'}}]}),
+            ], KeyboardInterrupt]
+            namespace = self.namespace(transport)
+            namespace['handle_direct_skill'] = Mock(return_value=False)
+            namespace['_fetch_image_b64'] = Mock()
+            response = httpx.Response(200, content=b'clip', request=httpx.Request('GET', 'http://signal.test'))
+            with tempfile.TemporaryDirectory() as folder, patch.object(it, 'ROOT', Path(folder)), \
+                    patch.object(vt.httpx, 'stream') as stream, patch.object(vt.subprocess, 'run') as probe:
+                stream.return_value.__enter__.return_value = response
+                probe.return_value.stdout = b'{"format":{"duration":"1"},"streams":[{"width":64,"height":64}]}'
+                namespace['main']()
+            stream.assert_called_once()
+            self.assertEqual(stream.call_args.args[1], 'http://signal.test/v1/attachments/original')
+            namespace['_fetch_image_b64'].assert_not_called()
+            item = namespace['_work_queue'].get_nowait()
+            self.assertEqual(item[2], 'group-a')
+            self.assertEqual(item[4][0]['video']['source']['bytes'], b'clip')
+            self.assertTrue(namespace['_work_queue'].empty())
 
     def test_fetch_accepts_twenty_mib_and_rejects_larger_image(self):
         namespace = self.namespace(Mock())
