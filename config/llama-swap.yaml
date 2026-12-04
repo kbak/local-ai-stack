@@ -14,7 +14,7 @@ models:
     checkEndpoint: /v1/models
     ttl: 0
 
-  qwen4-35B-A3B-FP8:
+  qwen4-35B-A3B-NVFP4:
     cmd: bash ./scripts/serve-qwen-35b-a3b.sh ${PORT}
     cmdStop: docker stop --time 30 local-ai-vllm-${PORT}
     proxy: http://127.0.0.2:${PORT}
@@ -51,10 +51,10 @@ groups:
     exclusive: false
     persistent: true
     members:
-      - "qwen4-35B-A3B-FP8"
+      - "qwen4-35B-A3B-NVFP4"
       - "qwen3.8-27B-FP8"
 
-  # Keep image generation resident alongside the chat and autocomplete models.
+  # Keep image generation resident alongside the chat model.
   "cuda0_image":
     swap: false
     exclusive: false

@@ -7,7 +7,7 @@ from pathlib import Path
 os.environ.setdefault("PUBLIC_API_BEARER_KEY", "test-key-that-is-at-least-thirty-two-characters")
 os.environ.setdefault(
     "PUBLIC_API_MODELS",
-    "qwen3.8-27B-FP8,qwen4-35B-A3B-FP8",
+    "qwen3.8-27B-FP8,qwen4-35B-A3B-NVFP4",
 )
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -64,7 +64,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(settings.upstream, "http://[::1]:8080")
         self.assertEqual(
             settings.models,
-            frozenset({"qwen3.8-27B-FP8", "qwen4-35B-A3B-FP8"}),
+            frozenset({"qwen3.8-27B-FP8", "qwen4-35B-A3B-NVFP4"}),
         )
 
 

@@ -12,7 +12,7 @@ if [[ ! -e "$PUBLIC_ENV" ]]; then
   api_key="$(openssl rand -hex 32)"
   {
     printf 'PUBLIC_API_BEARER_KEY=%s\n' "$api_key"
-    printf 'PUBLIC_API_MODELS=qwen3.8-27B-FP8,qwen4-35B-A3B-FP8\n'
+    printf 'PUBLIC_API_MODELS=qwen3.8-27B-FP8,qwen4-35B-A3B-NVFP4\n'
     printf 'PUBLIC_API_UPSTREAM=http://[::1]:8080\n'
     printf 'PUBLIC_API_MAX_BODY_BYTES=10485760\n'
   } >"$PUBLIC_ENV"

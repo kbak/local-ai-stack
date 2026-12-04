@@ -20,8 +20,8 @@ an immutable local snapshot. Prepare its runtime and weights before startup:
 
 ```bash
 docker pull vllm/vllm-openai@sha256:5db74326d369be645e368454e81e0fd46e5bc0b383996254838bd776ebcd88ae
-hf download Qwen/Qwen4-35B-A3B-FP8 \
-  --revision 4d35041fcd017a5608bd83bb65388757919d029c \
+hf download RadixArk/Qwen4-35B-A3B-NVFP4 \
+  --revision 7d83fac3c8f038eebf69d6373e332853fb5001a7 \
   --cache-dir ../models/hf/hub
 ```
 
@@ -49,7 +49,7 @@ them together when adapting the profile to a different GPU capacity.
 
 | Model ID | Group | Lifetime |
 | --- | --- | --- |
-| `qwen4-35B-A3B-FP8` | `cuda0_main` | Persistent; startup default |
+| `qwen4-35B-A3B-NVFP4` | `cuda0_main` | Persistent; startup default |
 | `qwen3.8-27B-FP8` | `cuda0_main` | Swaps with other main chat models |
 | `qwen-image-2.1` | `cuda0_image` | Persistent; preloaded with no idle timeout |
 | `bge-reranker-v2-m3` | `cuda1_reranker` | Persistent reranker |
@@ -101,13 +101,17 @@ The reranker uses vLLM's pooling runner, exposed through
 The coder uses the shared runtime's newer runner, including its explicit
 host-to-device copy fallback when WSL does not support pinned host memory.
 
+The pinned RadixArk checkpoint uses NVFP4 routed experts and FP8 n-gram
+embeddings, while retaining attention, vision, and MTP at BF16 precision.
+It loads with `--quantization modelopt_mixed`.
+
 Qwen4 uses its native tokenizer and `qwen4` reasoning/tool parsers, with MTP
 drafting three tokens. It keeps the 256K context limit and two concurrent
 sequences. The supplied profile keeps the FP8 n-gram embeddings on the GPU
 (`engram_config.cpu_offload=false`) and explicitly allocates 8 GiB of KV cache.
 This overrides automatic cache sizing from `gpu-memory-utilization`, avoiding
 WSL's miscounting of other resident workers as model overhead. Budget roughly
-60 GB for weights including embeddings, plus that cache and runtime overhead.
+47 GB for weights including embeddings, plus that cache and runtime overhead.
 The NVFP4 KV cache and FP8 attention indexer follow the
 [official vLLM recipe](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B).
 Use a GPU/runtime combination supporting these formats and leave room for
@@ -117,7 +121,7 @@ sampling overrides do not apply to Qwen4.
 
 Qwen4 replaces Qwen3.6 in `cuda0_main`; loading it unloads Qwen3.8 and vice
 versa. Its explicit Docker stop command releases the container and GPU memory
-when llama-swap switches models. API clients should use `qwen4-35B-A3B-FP8`.
+when llama-swap switches models. API clients should use `qwen4-35B-A3B-NVFP4`.
 
 ## Startup and routing
 

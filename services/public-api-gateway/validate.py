@@ -13,7 +13,7 @@ import httpx
 BASE_URL = os.environ.get("PUBLIC_API_BASE_URL", "http://127.0.0.1:8093").rstrip("/")
 BEARER_KEY = os.environ["PUBLIC_API_BEARER_KEY"]
 AUTH = {"Authorization": f"Bearer {BEARER_KEY}"}
-EXPECTED_MODELS = {"qwen3.8-27B-FP8", "qwen4-35B-A3B-FP8"}
+EXPECTED_MODELS = {"qwen3.8-27B-FP8", "qwen4-35B-A3B-NVFP4"}
 
 
 def require(condition: bool, message: str) -> None:

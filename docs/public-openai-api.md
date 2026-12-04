@@ -17,7 +17,7 @@ The public gateway:
 - returns 404 for all other paths, including vLLM management routes;
 - requires `Authorization: Bearer <key>` on every `/v1/*` request;
 - filters requests and `/v1/models` to `qwen3.8-27B-FP8` and
-  `qwen4-35B-A3B-FP8`;
+  `qwen4-35B-A3B-NVFP4`;
 - strips the public credential before forwarding;
 - emits no-store cache headers and streams upstream bytes without buffering.
 
