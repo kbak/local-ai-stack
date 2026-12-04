@@ -9,12 +9,14 @@ healthCheckTimeout: 900
 models:
   qwen3.8-27B-FP8:
     cmd: bash ./scripts/serve-qwen-27b.sh ${PORT}
+    cmdStop: docker stop --time 30 local-ai-vllm-${PORT}
     proxy: http://127.0.0.2:${PORT}
     checkEndpoint: /v1/models
     ttl: 0
 
-  qwen3.6-35B-A3B-FP8:
+  qwen4-35B-A3B-FP8:
     cmd: bash ./scripts/serve-qwen-35b-a3b.sh ${PORT}
+    cmdStop: docker stop --time 30 local-ai-vllm-${PORT}
     proxy: http://127.0.0.2:${PORT}
     checkEndpoint: /v1/models
     ttl: 0
@@ -22,6 +24,7 @@ models:
   # Persistent Qwen2.5-Coder-7B base FIM autocomplete, alongside chat.
   qwen-coder-7B:
     cmd: bash ./scripts/serve-qwen-coder-7b.sh ${PORT}
+    cmdStop: docker stop --time 30 local-ai-vllm-${PORT}
     proxy: http://127.0.0.2:${PORT}
     checkEndpoint: /v1/models
     ttl: 0
@@ -39,6 +42,7 @@ models:
   # Endpoint: POST /v1/score with {"model":"bge-reranker-v2-m3","text_1":"query","text_2":["doc1","doc2"]}
   bge-reranker-v2-m3:
     cmd: bash ./scripts/serve-reranker.sh ${PORT}
+    cmdStop: docker stop --time 30 local-ai-vllm-${PORT}
     proxy: http://127.0.0.2:${PORT}
     checkEndpoint: /v1/models
     ttl: 0
@@ -56,7 +60,7 @@ groups:
     exclusive: false
     persistent: true
     members:
-      - "qwen3.6-35B-A3B-FP8"
+      - "qwen4-35B-A3B-FP8"
       - "qwen3.8-27B-FP8"
 
   "cuda0_coder":

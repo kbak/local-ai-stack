@@ -6,15 +6,41 @@ IDs below; weights and runtime caches live outside the repository.
 
 ## Runtime layout
 
-The Qwen and reranker launchers activate `../vllm-runtime/.venv` relative to this
-checkout. They use vLLM 0.27.1-compatible arguments and Transformers 5.8-compatible
-model support. Install runtime versions compatible with the selected checkpoints.
-Model downloads require the upstream repository's access and license terms.
+The chat, coder, and reranker launchers share the digest-pinned
+`vllm/vllm-openai:qwen4` release image through `scripts/run-vllm.sh`.
+This build supplies Qwen4's architecture, tokenizer, and parsers, plus the
+WSL buffer-copy fallback needed by the newer model runner. Docker with NVIDIA
+Container Toolkit is required. Qwen-Image uses its own runtime and is independent
+of vLLM. Model downloads require the upstream repository's access and license terms.
 
 The 27B launcher loads an immutable snapshot under `../models/hf/hub`. Download
 that revision using the same OS user's Hugging Face credentials before startup;
-its repository and revision are in `scripts/serve-qwen-27b.sh`. Other vLLM workers can
-populate their caches on first use.
+its repository and revision are in `scripts/serve-qwen-27b.sh`. Qwen4 also loads
+an immutable local snapshot. Prepare its runtime and weights before startup:
+
+```bash
+docker pull vllm/vllm-openai@sha256:5db74326d369be645e368454e81e0fd46e5bc0b383996254838bd776ebcd88ae
+hf download Qwen/Qwen4-35B-A3B-FP8 \
+  --revision 4d35041fcd017a5608bd83bb65388757919d029c \
+  --cache-dir ../models/hf/hub
+```
+
+The pinned image targets Linux amd64. All vLLM workers mount the model cache
+read-only and run offline, with compilation/tokenizer caches in
+`../models/vllm-runtime-cache`. Install the Hugging Face CLI (`hf`) and download
+the coder and reranker snapshots before startup too:
+
+```bash
+hf download Qwen/Qwen2.5-Coder-7B \
+  --revision 0396a76181e127dfc13e5c5ec48a8cee09938b02 --cache-dir ../models/hf/hub
+hf download BAAI/bge-reranker-v2-m3 \
+  --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e --cache-dir ../models/hf/hub
+```
+
+Docker workers run as the invoking user. The router stops their named containers
+explicitly before releasing a model's GPU memory. On WSL, refresh the NVIDIA
+CDI specification after a Windows driver update if it references missing driver
+files; see [NVIDIA's CDI documentation](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/cdi-support.html).
 
 `PRIMARY_GPU` selects the main device (default `0`). `SECONDARY_GPU` selects the
 audio/reranker device and must be set explicitly. Model memory budgets and
@@ -25,7 +51,7 @@ them together when adapting the profile to a different GPU capacity.
 
 | Model ID | Group | Lifetime |
 | --- | --- | --- |
-| `qwen3.6-35B-A3B-FP8` | `cuda0_main` | Persistent; startup default |
+| `qwen4-35B-A3B-FP8` | `cuda0_main` | Persistent; startup default |
 | `qwen3.8-27B-FP8` | `cuda0_main` | Swaps with other main chat models |
 | `qwen-coder-7B` | `cuda0_coder` | Persistent autocomplete |
 | `qwen-image-2.1` | `cuda0_image` | Persistent; preloaded with no idle timeout |
@@ -71,9 +97,23 @@ models:
 The reranker uses vLLM's pooling runner, exposed through
 `POST /upstream/bge-reranker-v2-m3/v1/score`.
 
-The coder uses vLLM's V1 runner for WSL compatibility. The 35B worker disables the
-incompatible DeepGEMM MoE path for its FP8 checkpoint. Keep these compatibility
-settings with the matching runtime.
+The coder uses the shared runtime's newer runner, including its explicit
+host-to-device copy fallback when WSL does not support pinned host memory.
+
+Qwen4 uses its native tokenizer and `qwen4` reasoning/tool parsers, with MTP
+drafting three tokens. It keeps the 256K context limit and two concurrent
+sequences. The supplied profile keeps the FP8 n-gram embeddings on the GPU
+(`engram_config.cpu_offload=false`) and reserves 72% of the primary GPU.
+Budget roughly 60 GB for weights including embeddings, plus KV cache and
+runtime overhead. The NVFP4 KV cache and FP8 attention indexer follow the
+[official vLLM recipe](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B).
+Use a GPU/runtime combination supporting these formats and leave room for
+the persistent coder and image workers. The old Qwen3.6 chat template and
+sampling overrides do not apply to Qwen4.
+
+Qwen4 replaces Qwen3.6 in `cuda0_main`; loading it unloads Qwen3.8 and vice
+versa. Its explicit Docker stop command releases the container and GPU memory
+when llama-swap switches models. API clients should use `qwen4-35B-A3B-FP8`.
 
 ## Startup and routing
 

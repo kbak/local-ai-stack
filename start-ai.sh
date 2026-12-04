@@ -42,7 +42,7 @@ done
 running_main_model="$(
     curl -sf http://localhost:8080/running \
         | jq -r '.running[]
-            | select(.model == "qwen3.6-35B-A3B-FP8"
+            | select(.model == "qwen4-35B-A3B-FP8"
                   or .model == "qwen3.8-27B-FP8")
             | .model' \
         | head -n 1
@@ -54,7 +54,7 @@ else
     echo "No main chat model is loaded; pre-loading 35B..."
     until curl -sf http://localhost:8080/v1/chat/completions \
         -H "Content-Type: application/json" \
-        -d '{"model":"qwen3.6-35B-A3B-FP8","messages":[{"role":"user","content":"hi"}],"max_tokens":1}' \
+        -d '{"model":"qwen4-35B-A3B-FP8","messages":[{"role":"user","content":"hi"}],"max_tokens":1}' \
         >/dev/null 2>&1; do
         sleep 2
     done

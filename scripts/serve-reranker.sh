@@ -9,16 +9,6 @@ WORKSPACE="$(dirname "$REPO_ROOT")"
 
 PORT="${1:?port arg required}"
 
-cd "$WORKSPACE/vllm-runtime"
-# shellcheck disable=SC1091
-source .venv/bin/activate
-
-export HF_HOME="$WORKSPACE/models/hf"
-export CUDA_DEVICE_ORDER=PCI_BUS_ID
-export TORCHINDUCTOR_COMPILE_THREADS=16
-# vLLM's unauthenticated EngineCore communication sockets must stay local.
-export VLLM_HOST_IP=127.0.0.1
-
 # Pin to the secondary GPU. Prefer an inherited value, but fall back to the
 # project .env so restarting llama-swap from a non-interactive shell does not
 # silently drop the GPU selection.
@@ -40,7 +30,10 @@ if [[ "${CUDA_VISIBLE_DEVICES:-}" == GPU-* ]]; then
     export CUDA_VISIBLE_DEVICES="$IDX"
 fi
 
-exec vllm serve BAAI/bge-reranker-v2-m3 \
+MODEL_REVISION="953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+MODEL_SNAPSHOT="$WORKSPACE/models/hf/hub/models--BAAI--bge-reranker-v2-m3/snapshots/$MODEL_REVISION"
+
+exec bash "$REPO_ROOT/scripts/run-vllm.sh" "$PORT" "$CUDA_VISIBLE_DEVICES" "$MODEL_SNAPSHOT" \
   --served-model-name bge-reranker-v2-m3 \
   --runner pooling \
   --port "$PORT" \
