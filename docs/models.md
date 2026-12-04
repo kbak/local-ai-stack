@@ -103,9 +103,11 @@ host-to-device copy fallback when WSL does not support pinned host memory.
 Qwen4 uses its native tokenizer and `qwen4` reasoning/tool parsers, with MTP
 drafting three tokens. It keeps the 256K context limit and two concurrent
 sequences. The supplied profile keeps the FP8 n-gram embeddings on the GPU
-(`engram_config.cpu_offload=false`) and reserves 72% of the primary GPU.
-Budget roughly 60 GB for weights including embeddings, plus KV cache and
-runtime overhead. The NVFP4 KV cache and FP8 attention indexer follow the
+(`engram_config.cpu_offload=false`) and explicitly allocates 8 GiB of KV cache.
+This overrides automatic cache sizing from `gpu-memory-utilization`, avoiding
+WSL's miscounting of other resident workers as model overhead. Budget roughly
+60 GB for weights including embeddings, plus that cache and runtime overhead.
+The NVFP4 KV cache and FP8 attention indexer follow the
 [official vLLM recipe](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B).
 Use a GPU/runtime combination supporting these formats and leave room for
 the persistent coder and image workers. The old Qwen3.6 chat template and

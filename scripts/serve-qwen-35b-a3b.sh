@@ -16,6 +16,7 @@ fi
 
 # The FP8 n-gram table stays on the primary GPU. Budget includes its ~20.5 GB,
 # the ~39.7 GB model, KV cache, and overhead alongside the persistent workers.
+# Fix the KV budget: WSL profiling counts other resident workers as overhead.
 # Keep the existing 256K context profile and native Qwen4 tokenizer/parsers.
 exec bash "$REPO_ROOT/scripts/run-vllm.sh" "$PORT" "${PRIMARY_GPU:-0}" "$WORKSPACE/models/hf/hub/$MODEL_SNAPSHOT" \
   --trust-remote-code \
@@ -25,6 +26,7 @@ exec bash "$REPO_ROOT/scripts/run-vllm.sh" "$PORT" "${PRIMARY_GPU:-0}" "$WORKSPA
   --max-model-len 262144 \
   --max-num-seqs 2 \
   --gpu-memory-utilization 0.72 \
+  --kv-cache-memory-bytes 8589934592 \
   --engram-config '{"cpu_offload":false}' \
   --kv-cache-dtype nvfp4 \
   --attention-config.indexer_kv_dtype fp8 \
