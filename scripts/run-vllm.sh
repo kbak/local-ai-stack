@@ -24,6 +24,7 @@ exec docker run --rm --init --pull never \
   --env HF_HUB_OFFLINE=1 \
   --env VLLM_CACHE_ROOT=/cache/vllm \
   --env TRITON_CACHE_DIR=/cache/triton \
+  --env FLASHINFER_WORKSPACE_BASE=/cache \
   --env TORCHINDUCTOR_CACHE_DIR=/cache/torchinductor \
   --env TORCHINDUCTOR_COMPILE_THREADS=16 \
   --env CUDA_DEVICE_ORDER=PCI_BUS_ID \
