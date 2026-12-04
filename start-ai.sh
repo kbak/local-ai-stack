@@ -17,7 +17,9 @@ set +a
 
 cd "$SCRIPT_DIR"
 echo "Starting llama-swap..."
-nohup llama-swap -listen '[::1]:8080' --config config/llama-swap.yaml >/tmp/llama-swap.log 2>&1 &
+# Docker clients forward SIGHUP; isolate the router's session as well as ignoring
+# hangups so closing the launching terminal cannot stop resident containers.
+nohup setsid llama-swap -listen '[::1]:8080' --config config/llama-swap.yaml </dev/null >/tmp/llama-swap.log 2>&1 &
 disown
 
 echo "Pre-loading qwen-coder-7B (cuda0_coder, persistent)..."
