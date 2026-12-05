@@ -3,6 +3,9 @@
 The bot routes Signal messages to local models, MCP tools, and custom skills.
 `services/signal-bot/Dockerfile` builds a pinned uoltz fork with the integration patches
 in this repository. Speech uses audio-api; media downloads use yt-dlp-service.
+Each model turn receives the current date and time in `LOCAL_TIMEZONE` (UTC by
+default), including follow-up turns. Set `LOCAL_TIMEZONE` in the stack `.env` to
+the timezone whose local date the bot should use for "today".
 
 ## Setup
 

@@ -68,10 +68,10 @@ class VideoTests(unittest.TestCase):
     def test_video_is_forwarded_without_becoming_an_image_reference(self):
         blocks = self.fetch()
         agent = AsyncMock()
-        with tempfile.TemporaryDirectory() as directory, patch.object(it, 'ROOT', Path(directory)):
+        with tempfile.TemporaryDirectory() as directory, patch.object(it, 'ROOT', Path(directory)), patch.object(it, 'current_time_context', return_value='[Current date and time: now]'):
             asyncio.run(it.invoke_with_images(agent, 'describe', blocks, None, 'chat'))
             content = agent.invoke_async.call_args.args[0]
-            self.assertEqual(content, [{'text': 'describe'}, *blocks])
+            self.assertEqual(content, [{'text': 'describe\n[Current date and time: now]'}, *blocks])
             self.assertEqual(list(Path(directory).rglob('*.png')), [])
 
     def test_video_cannot_accidentally_select_an_old_image(self):

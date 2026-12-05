@@ -310,6 +310,7 @@ services:
       OFFLINE_EXCUSES_FILE: /app/config/offline-excuses.txt
       # Image inference can take longer when the worker must load its weights.
       AGENT_TIMEOUT_S: "${SIGNAL_AGENT_TIMEOUT_S:-360}"
+      LOCAL_TIMEZONE: "${LOCAL_TIMEZONE:-UTC}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

@@ -1,8 +1,10 @@
 """Run with: python -m unittest discover -s services/signal-bot/patches -p 'test_*.py'."""
 import asyncio
 import base64
+from datetime import datetime, timezone
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -62,6 +64,28 @@ class ImageTests(unittest.IsolatedAsyncioTestCase):
         result = await it.invoke_with_images(agent, "user request", images, Signal(), recipient)
         self.assertIsNone(it._turn.get())
         return result
+
+    async def test_current_time_is_refreshed_for_text_and_image_turns(self):
+        times = iter(("[Current date and time: first]", "[Current date and time: second]"))
+        agent = AsyncMock()
+        with patch.object(it, "current_time_context", side_effect=lambda: next(times)) as clock:
+            await it.invoke_with_images(agent, "fact check this", None, Signal(), "chat-a")
+            await it.invoke_with_images(agent, "and this", [{"image": {"source": {"bytes": png()}}}], Signal(), "chat-a")
+        self.assertEqual(clock.call_count, 2)
+        self.assertEqual(agent.invoke_async.call_args_list[0].args[0], "fact check this\n[Current date and time: first]")
+        second = agent.invoke_async.call_args_list[1].args[0]
+        self.assertIn("and this\n[Image references", second[0]["text"])
+        self.assertTrue(second[0]["text"].endswith("[Current date and time: second]"))
+
+    def test_current_time_uses_configured_timezone(self):
+        class FixedDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 4, 22, 5, 6, tzinfo=timezone.utc).astimezone(tz)
+
+        with patch.dict(os.environ, {"LOCAL_TIMEZONE": "America/Phoenix"}), patch.object(it, "datetime", FixedDatetime):
+            context = it.current_time_context()
+        self.assertIn("2026-12-04T15:05:06-07:00 (America/Phoenix)", context)
 
     async def test_generate_deliver_then_followup_edit(self):
         async def generate(_):

@@ -9,6 +9,7 @@ import asyncio
 import base64
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import hashlib
 import io
 import json
@@ -18,6 +19,7 @@ from pathlib import Path
 import re
 import time
 import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from PIL import Image
@@ -145,6 +147,22 @@ def reply_context(text: str, quote: dict | None) -> str:
     return text
 
 
+def current_time_context() -> str:
+    """Supply a fresh clock reading to each model turn."""
+    name = os.getenv("LOCAL_TIMEZONE", "UTC")
+    try:
+        zone = ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        log.warning("Invalid LOCAL_TIMEZONE %r; using UTC for Signal bot", name)
+        name, zone = "UTC", timezone.utc
+    now = datetime.now(zone)
+    return (
+        f"[Current date and time: {now.isoformat(timespec='seconds')} ({name}). "
+        "Use this clock for today, recent dates, and past/future comparisons. "
+        "A date printed in user-provided content does not establish the current date.]"
+    )
+
+
 def _prune(directory: Path) -> None:
     files = sorted(directory.glob("*.png"), key=lambda p: p.stat().st_mtime, reverse=True)
     for i, path in enumerate(files):
@@ -263,6 +281,7 @@ async def invoke_with_images(agent, text, images, signal, recipient, selection=N
             text += f"\n[No new image is attached. Most recent retained image reference: {image_id}. Use conversation history to resolve earlier references; do not assume this image is the subject of the current request.]"
         except ValueError:
             pass
+    text += "\n" + current_time_context()
     token = _turn.set(Turn(signal, recipient, directory, selected_images=selected))
     try:
         return await agent.invoke_async([{"text": text}] + images if images else text)
