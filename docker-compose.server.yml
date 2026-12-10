@@ -672,7 +672,7 @@ services:
     mem_limit: 128m
 
   nextcloud:
-    image: nextcloud:33.0.9-apache@sha256:98f8db7fa866cf4a8cfabd441731be428f54854caa760bd8e022a03cac77c581
+    image: nextcloud:35.0.3-apache@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
     container_name: nextcloud
     restart: unless-stopped
     ports:
@@ -702,7 +702,7 @@ services:
     mem_limit: 1024m
 
   nextcloud-cron:
-    image: nextcloud:33.0.9-apache@sha256:98f8db7fa866cf4a8cfabd441731be428f54854caa760bd8e022a03cac77c581
+    image: nextcloud:35.0.3-apache@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
     container_name: nextcloud-cron
     restart: unless-stopped
     volumes:
