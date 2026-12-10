@@ -6,11 +6,13 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKSPACE="$(dirname "$REPO_ROOT")"
 PORT="${1:?port arg required}"
 
-# Weights and the shared vLLM runtime are pinned independently.
-MODEL_REVISION="7d83fac3c8f038eebf69d6373e332853fb5001a7"
-MODEL_SNAPSHOT="models--RadixArk--Qwen4-35B-A3B-NVFP4/snapshots/$MODEL_REVISION"
+# DealignAI's uncensored Qwen4-35B-A3B NVFP4 checkpoint on the primary GPU.
+# Weights and the shared vLLM runtime are pinned independently. The served model
+# name intentionally stays qwen4-35B-A3B-NVFP4 so clients need no reconfiguration.
+MODEL_REVISION="d5c7e9e04dd78be803bea6836f82159aa1dc822e"
+MODEL_SNAPSHOT="models--dealignai--Qwen4-35B-A3B-UNCENSORED-NVFP4/snapshots/$MODEL_REVISION"
 if [[ ! -f "$WORKSPACE/models/hf/hub/$MODEL_SNAPSHOT/config.json" ]]; then
-  echo "Download RadixArk/Qwen4-35B-A3B-NVFP4 revision $MODEL_REVISION first; see docs/models.md." >&2
+  echo "Download dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 revision $MODEL_REVISION first; see docs/models.md." >&2
   exit 1
 fi
 

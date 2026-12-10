@@ -20,8 +20,8 @@ an immutable local snapshot. Prepare its runtime and weights before startup:
 
 ```bash
 docker pull vllm/vllm-openai@sha256:5db74326d369be645e368454e81e0fd46e5bc0b383996254838bd776ebcd88ae
-hf download RadixArk/Qwen4-35B-A3B-NVFP4 \
-  --revision 7d83fac3c8f038eebf69d6373e332853fb5001a7 \
+hf download dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 \
+  --revision d5c7e9e04dd78be803bea6836f82159aa1dc822e \
   --cache-dir ../models/hf/hub
 ```
 
@@ -101,9 +101,10 @@ The reranker uses vLLM's pooling runner, exposed through
 The coder uses the shared runtime's newer runner, including its explicit
 host-to-device copy fallback when WSL does not support pinned host memory.
 
-The pinned RadixArk checkpoint uses NVFP4 routed experts and FP8 n-gram
-embeddings, while retaining attention, vision, and MTP at BF16 precision.
-It loads with `--quantization modelopt_mixed`.
+The pinned [DealignAI uncensored checkpoint](https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4)
+uses ModelOpt GPTQ-NVFP4 routed experts and FP8 n-gram embeddings, while
+retaining attention, vision, and MTP at BF16 precision. It loads with
+`--quantization modelopt_mixed`.
 
 Qwen4 uses its native tokenizer and `qwen4` reasoning/tool parsers, with MTP
 drafting three tokens. It keeps the 256K context limit and two concurrent
