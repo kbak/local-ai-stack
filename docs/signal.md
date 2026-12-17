@@ -73,6 +73,19 @@ resolve references to older content and compare explicitly selected images.
 Unquoted messages distinguish retained images from new attachments. Retained
 image references remain available for seven days, subject to the image-count limit.
 
+HTML exports (`.htm`/`.html`) and text documents, including Markdown, CSV, JSON,
+XML, and source files, are downloaded and included as text in the agent's
+conversation. HTML tables retain their row and cell boundaries; scripts, styles,
+and external resources are not executed or loaded. File contents are treated as
+untrusted reference material, separate from the user's instructions. Send a
+caption to ask about the files, or send files alone for a summary. PDFs continue
+to use the `read_pdf` tool.
+
+Text documents accept up to 2 MiB per file and four documents per message, with
+a shared limit of 30,000 extracted characters. Truncation, unsupported formats,
+and download failures are explicitly surfaced to the agent. Rebuild and redeploy
+the signal-bot image to enable document attachments.
+
 Video attachments accept one MP4, MOV, or WebM clip per message, up to 50 MiB,
 two minutes, and 4K resolution. Send a caption to ask a question, or send just
 the clip for a description. Images and a video can be attached together. The

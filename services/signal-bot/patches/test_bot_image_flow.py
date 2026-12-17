@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import httpx
+from document_tools import document_context
 import image_tools as it
 from video_tools import fetch_message_videos, remember_video_message, VideoError
 
@@ -44,10 +45,79 @@ class BotFlowTests(unittest.TestCase):
             'fetch_message_images': it.fetch_message_images, 'reply_context': it.reply_context,
             'remember_video_message': remember_video_message,
             'fetch_message_videos': fetch_message_videos, 'VideoError': VideoError,
+            'document_context': document_context,
             'handle_slash_command': Mock(return_value=False),
         }
         exec(compile(self.functions, '<patched-bot>', 'exec'), namespace)
         return namespace
+
+    def test_html_document_reaches_agent_with_caption_or_without_one(self):
+        import asyncio
+        from unittest.mock import AsyncMock
+        for caption in ('this one?', ''):
+            for mime in ('text/html', 'application/octet-stream'):
+                with self.subTest(caption=caption, mime=mime):
+                    transport = Mock()
+                    transport.is_healthy.return_value = True
+                    transport.receive.side_effect = [[{'envelope': {'source': 'sender-a', 'timestamp': 1,
+                        'dataMessage': {'message': caption, 'attachments': [
+                            {'id': 'setup', 'filename': 'dallarair01kacper.htm', 'contentType': mime}]}}}], KeyboardInterrupt]
+                    namespace = self.namespace(transport)
+                    namespace['handle_direct_skill'] = Mock(return_value=False)
+                    response = httpx.Response(200, content=b'<h1>Dallara setup</h1><p>Fuel: 12 L</p>',
+                                             request=httpx.Request('GET', 'http://signal.test'))
+                    agent = AsyncMock()
+                    with tempfile.TemporaryDirectory() as folder, patch.object(it, 'ROOT', Path(folder)), \
+                            patch.object(httpx, 'stream') as stream:
+                        stream.return_value.__enter__.return_value = response
+                        namespace['main']()
+                        item = namespace['_work_queue'].get_nowait()
+                        asyncio.run(it.invoke_with_images(agent, item[3], item[4], transport, item[2]))
+                    prompt = agent.invoke_async.call_args.args[0]
+                    self.assertIn(caption or 'The user sent files.', prompt)
+                    self.assertIn('dallarair01kacper.htm', prompt)
+                    self.assertIn('Fuel: 12 L', prompt)
+                    self.assertIn('<signal_attachments>', prompt)
+                    self.assertTrue(namespace['_work_queue'].empty())
+
+    def test_unreadable_document_still_reaches_agent(self):
+        for mime, status in (('application/octet-stream', 200), ('text/plain', 404)):
+            transport = Mock()
+            transport.is_healthy.return_value = True
+            transport.receive.side_effect = [[{'envelope': {'source': 'sender-a', 'timestamp': 1,
+                'dataMessage': {'attachments': [{'id': 'file', 'filename': 'setup.sto', 'contentType': mime}]}}}], KeyboardInterrupt]
+            namespace = self.namespace(transport)
+            response = httpx.Response(status, request=httpx.Request('GET', 'http://signal.test'))
+            with tempfile.TemporaryDirectory() as folder, patch.object(it, 'ROOT', Path(folder)), \
+                    patch.object(httpx, 'stream') as stream:
+                stream.return_value.__enter__.return_value = response
+                namespace['main']()
+            item = namespace['_work_queue'].get_nowait()
+            self.assertIn('setup.sto', item[3])
+            self.assertIn('not supported' if status == 200 else 'could not be downloaded', item[3])
+
+    def test_document_downloads_obey_sender_and_group_activation(self):
+        for authorized, group, caption, mentions, expected in (
+                (False, None, 'read this', [], False),
+                (True, 'group-a', '', [], False),
+                (True, 'group-a', 'bot read this', [], True),
+                (True, 'group-a', '\ufffc read this', [{'number': '+10000000000'}], True)):
+            with self.subTest(authorized=authorized, group=group, caption=caption):
+                transport = Mock()
+                transport.is_healthy.return_value = True
+                transport.receive.side_effect = [[{'envelope': {'source': 'sender-a', 'timestamp': 1,
+                    'dataMessage': {'message': caption, 'mentions': mentions, 'groupInfo': {'groupId': group},
+                        'attachments': [{'id': 'setup', 'filename': 'setup.htm', 'contentType': 'text/html'}]}}}], KeyboardInterrupt]
+                namespace = self.namespace(transport)
+                namespace['config'].signal.allowed_numbers = ['sender-a' if authorized else 'someone-else']
+                response = httpx.Response(200, content=b'<p>Fuel: 12 L</p>',
+                                         request=httpx.Request('GET', 'http://signal.test'))
+                with tempfile.TemporaryDirectory() as folder, patch.object(it, 'ROOT', Path(folder)), \
+                        patch.object(httpx, 'stream') as stream:
+                    stream.return_value.__enter__.return_value = response
+                    namespace['main']()
+                self.assertEqual(stream.called, expected)
+                self.assertEqual(not namespace['_work_queue'].empty(), expected)
 
     def test_ignored_group_upload_is_resolved_by_a_later_prefix_reply(self):
         transport = Mock()
